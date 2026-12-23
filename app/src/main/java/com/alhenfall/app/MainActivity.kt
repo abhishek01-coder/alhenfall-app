@@ -18,6 +18,9 @@ import com.alhenfall.app.core.AppTheme
 import com.alhenfall.app.core.BottomBar
 import com.alhenfall.app.features.home.CreateScreen
 import com.alhenfall.app.features.home.HomeScreen
+import com.alhenfall.app.features.home.ExploreScreen
+import com.alhenfall.app.features.home.MessagesScreen
+import com.alhenfall.app.features.home.ProfileScreen
 import com.alhenfall.app.features.auth.AuthGate
 import com.alhenfall.app.core.CosmicBackground
 
@@ -60,11 +63,10 @@ private fun AppShell(signOut: () -> Unit) {
                     composable(tab.name) {
                         when (tab) {
                             Tab.Home -> HomeScreen()
+                            Tab.Explore -> ExploreScreen()
                             Tab.Create -> CreateScreen { nav.popBackStack(Tab.Home.name, false) }
-                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                if (tab == Tab.Profile) Button(onClick = signOut) { Text("Log out") }
-                                else Text("${tab.label}: coming next")
-                            }
+                            Tab.Notifications -> MessagesScreen()
+                            Tab.Profile -> ProfileScreen(signOut)
                         }
                     }
                 }

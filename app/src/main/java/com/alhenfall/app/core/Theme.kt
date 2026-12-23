@@ -7,16 +7,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 private val colors = darkColorScheme(
-    primary = Color(0xFF4DF0FF),
-    secondary = Color(0xFFA259FF),
-    background = Color(0xFF07062A),
-    surface = Color(0xFF1B1A55),
-    surfaceContainer = Color(0xFF15144A),
+    primary = Color(0xFF5865E0),
+    secondary = Color(0xFF5865E0),
+    background = Color(0xFF000000),
+    surface = Color(0xFF17191F),
+    surfaceContainer = Color(0xFF000000),
     onBackground = Color.White,
     onSurface = Color.White,
-    onSurfaceVariant = Color(0xFFA9A6D6),
+    onSurfaceVariant = Color(0xFF808088),
 )
-val CosmicBackground = Brush.verticalGradient(listOf(Color(0xFF07062A), Color(0xFF1A0A5C)))
+val CosmicBackground = Brush.verticalGradient(listOf(Color.Black, Color.Black))
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = colors, content = content)

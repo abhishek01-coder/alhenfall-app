@@ -15,26 +15,25 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.alhenfall.app.Tab
 
-val NeonBorder = Brush.linearGradient(listOf(Color(0x993D7BFF), Color(0x999B4DFF)))
 
 @Composable
 fun BottomBar(current: String?, onSelect: (String) -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
     Row(
-        Modifier.navigationBarsPadding().padding(12.dp).fillMaxWidth()
-            .clip(shape).background(Color(0xE61B1A55)).border(1.dp, NeonBorder, shape).padding(vertical = 8.dp),
+        Modifier.background(Color.Black).navigationBarsPadding().fillMaxWidth().height(64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Tab.entries.forEach { tab ->
-            val tint = if (current == tab.name) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            Column(Modifier.weight(1f).clickable { onSelect(tab.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                if (tab == Tab.Create) {
-                    Box(Modifier.size(52.dp).border(3.dp, Color(0xFFA259FF), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(tab.icon), "Create", tint = Color.White)
-                    }
-                } else {
-                    Icon(painterResource(tab.icon), null, tint = tint)
-                    Text(tab.label, color = tint, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+            Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(tab.name) }, contentAlignment = Alignment.Center) {
+                val create = tab == Tab.Create
+                Box(
+                    if (create) Modifier.size(56.dp, 40.dp).background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier,
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(tab.icon), tab.label, Modifier.size(28.dp), tint = when {
+                        create -> Color.White
+                        current == tab.name -> MaterialTheme.colorScheme.primary
+                        else -> Color(0xFF45474F)
+                    })
                 }
             }
         }
