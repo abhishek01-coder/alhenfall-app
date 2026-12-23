@@ -15,6 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
 import com.alhenfall.app.core.AppTheme
+import com.alhenfall.app.features.auth.AuthGate
 import com.alhenfall.app.core.CosmicBackground
 
 private enum class Tab(val label: String, val icon: Int) {
@@ -29,12 +30,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { AppTheme { AppShell() } }
+        setContent { AppTheme { AuthGate { signOut -> AppShell(signOut) } } }
     }
 }
 
 @Composable
-private fun AppShell() {
+private fun AppShell(signOut: () -> Unit) {
     val nav = rememberNavController()
     val current = nav.currentBackStackEntryAsState().value?.destination?.route
     Box(Modifier.fillMaxSize().background(CosmicBackground)) {
@@ -64,7 +65,8 @@ private fun AppShell() {
                 Tab.entries.forEach { tab ->
                     composable(tab.name) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("${tab.label}: not built yet")
+                            if (tab == Tab.Profile) Button(onClick = signOut) { Text("Log out") }
+                            else Text("${tab.label}: not built yet")
                         }
                     }
                 }

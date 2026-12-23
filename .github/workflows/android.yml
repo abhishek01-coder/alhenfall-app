@@ -10,6 +10,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "9.6.0" }
       - name: Build
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
         run: |
           set -o pipefail
           gradle :app:assembleDebug 2>&1 | tee build.log || {
