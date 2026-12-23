@@ -1,6 +1,6 @@
 # Community app
 
-Status: Stage 4 in progress. **There is no Android code yet.**
+Status: Stage 4 in progress; Android shell with placeholder screens added (Stage 5 started).
 
 Done: core schema, row level security and tests (`supabase/`), design documents (`docs/`).
 Next: notifications, reports, post media, storage policies, Edge Functions, then the Android project.
