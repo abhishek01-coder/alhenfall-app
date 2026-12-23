@@ -15,10 +15,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
 import com.alhenfall.app.core.AppTheme
+import com.alhenfall.app.core.BottomBar
+import com.alhenfall.app.features.home.CreateScreen
+import com.alhenfall.app.features.home.HomeScreen
 import com.alhenfall.app.features.auth.AuthGate
 import com.alhenfall.app.core.CosmicBackground
 
-private enum class Tab(val label: String, val icon: Int) {
+enum class Tab(val label: String, val icon: Int) {
     Home("Home", R.drawable.ic_home),
     Explore("Explore", R.drawable.ic_explore),
     Create("Create", R.drawable.ic_create),
@@ -43,20 +46,11 @@ private fun AppShell(signOut: () -> Unit) {
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
             bottomBar = {
-                NavigationBar {
-                    Tab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = current == tab.name,
-                            onClick = {
-                                nav.navigate(tab.name) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                            label = { Text(tab.label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
-                        )
+                BottomBar(current) { route ->
+                    nav.navigate(route) {
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
                     }
                 }
             },
@@ -64,9 +58,13 @@ private fun AppShell(signOut: () -> Unit) {
             NavHost(nav, startDestination = Tab.Home.name, Modifier.padding(padding)) {
                 Tab.entries.forEach { tab ->
                     composable(tab.name) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (tab == Tab.Profile) Button(onClick = signOut) { Text("Log out") }
-                            else Text("${tab.label}: not built yet")
+                        when (tab) {
+                            Tab.Home -> HomeScreen()
+                            Tab.Create -> CreateScreen { nav.popBackStack(Tab.Home.name, false) }
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                if (tab == Tab.Profile) Button(onClick = signOut) { Text("Log out") }
+                                else Text("${tab.label}: coming next")
+                            }
                         }
                     }
                 }
