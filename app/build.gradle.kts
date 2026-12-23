@@ -11,7 +11,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        fun cfg(n: String) = "\"" + (providers.environmentVariable(n).orNull ?: providers.gradleProperty(n).orNull ?: "") + "\""
+        fun cfg(n: String) = "\"" + (providers.environmentVariable(n).orNull?.takeIf { it.isNotBlank() } ?: providers.gradleProperty(n).orNull ?: "") + "\""
         buildConfigField("String", "SUPABASE_URL", cfg("SUPABASE_URL"))
         buildConfigField("String", "SUPABASE_ANON_KEY", cfg("SUPABASE_ANON_KEY"))
     }
