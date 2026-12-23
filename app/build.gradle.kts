@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.alhenfall.app"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "com.alhenfall.app"
         minSdk = 26
