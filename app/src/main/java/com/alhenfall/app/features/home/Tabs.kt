@@ -1,5 +1,11 @@
 package com.alhenfall.app.features.home
 
+import android.content.Intent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil3.compose.AsyncImage
+import java.time.LocalDate
+import java.time.ZoneOffset
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,36 +48,83 @@ private fun Avatar(name: String, size: Int) =
         Text(name.take(1).uppercase(), fontWeight = FontWeight.Bold)
     }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PostRow(post: Post, vm: FeedViewModel) {
     var menu by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatar(post.author.username, 44)
             Column(Modifier.weight(1f)) {
                 Text(post.author.username, fontWeight = FontWeight.SemiBold)
-                Text(post.publishedAt.take(10), color = muted, style = MaterialTheme.typography.labelSmall)
+                Text("${post.publishedAt.take(10)} • ${post.community}", color = muted, style = MaterialTheme.typography.labelSmall)
             }
-            if (post.authorId != vm.me) Box {
+            Box {
                 TextButton(onClick = { menu = true }) { Text("⋮", color = muted) }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (post.authorId in vm.followed) "Unfollow" else "Follow") },
-                        onClick = { menu = false; vm.toggleFollow(post.authorId) },
+                    val items: List<Pair<String, () -> Unit>> = if (post.authorId == vm.me) listOf("Delete" to { vm.delete(post.id) })
+                    else listOf(
+                        (if (post.authorId in vm.followed) "Unfollow" else "Follow") to { vm.follow(post.authorId) },
+                        "Report" to { vm.report(post.id) },
+                        "Block user" to { vm.block(post.authorId) },
                     )
+                    items.forEach { (label, action) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; action() }) }
                 }
             }
         }
-        Text(post.body, style = MaterialTheme.typography.bodyLarge)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Text("💬 ${post.comments}", color = muted)
-            TextButton(onClick = { vm.toggleLike(post.id) }) {
-                Text("👍 ${post.likes}", color = if (post.id in vm.liked) MaterialTheme.colorScheme.primary else muted)
+        if (post.title.isNotBlank()) Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (post.body.isNotBlank()) Text(post.body)
+        post.images.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach {
+                    AsyncImage(imageUrl(it), null, Modifier.weight(1f).aspectRatio(if (row.size == 1) 16f / 9 else 1f).clip(RoundedCornerShape(10.dp)),
+                        contentScale = ContentScale.Crop)
+                }
             }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { sheet = true; vm.openComments(post.id) }) { Text("💬 ${post.comments}", color = muted) }
+            TextButton(onClick = { vm.like(post.id) }) { Text("👍 ${post.likes}", color = if (post.id in vm.liked) accent else muted) }
+            TextButton(onClick = { vm.save(post.id) }) { Text(if (post.id in vm.saved) "★ Saved" else "☆ Save", color = muted) }
+            TextButton(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${post.title}\n${post.body}")
+                context.startActivity(Intent.createChooser(send, "Share"))
+            }) { Text("Share", color = muted) }
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.surface)
+    if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }) { CommentSheet(post, vm) }
+}
+
+@Composable
+private fun CommentSheet(post: Post, vm: FeedViewModel) {
+    var text by remember { mutableStateOf("") }
+    var parent by remember { mutableStateOf<Comment?>(null) }
+    val top = vm.comments.filter { it.parentId == null }
+    val ordered = top.flatMap { c -> listOf(c) + vm.comments.filter { it.parentId == c.id } }
+    Column(Modifier.padding(16.dp).imePadding()) {
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            if (ordered.isEmpty()) item { Text(if (vm.busy) "Loading…" else "No comments yet.") }
+            items(ordered, key = { it.id }) { c ->
+                Column(Modifier.padding(start = if (c.parentId == null) 0.dp else 32.dp, top = 8.dp)) {
+                    Text(c.author.username, fontWeight = FontWeight.SemiBold)
+                    Text(c.body)
+                    Row {
+                        if (c.parentId == null) TextButton(onClick = { parent = c }) { Text("Reply") }
+                        if (c.authorId == vm.me) TextButton(onClick = { vm.deleteComment(c) }) { Text("Delete") }
+                    }
+                }
+            }
+        }
+        parent?.let { TextButton(onClick = { parent = null }) { Text("Replying to ${it.author.username} ✕") } }
+        vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        OutlinedTextField(text, { text = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Add a comment") })
+        Button(onClick = { vm.comment(post.id, text, parent?.id) { text = ""; parent = null } }, enabled = !vm.busy && text.isNotBlank()) { Text("Send") }
+    }
 }
 
 @Composable
@@ -79,11 +132,13 @@ private fun Feed(vm: FeedViewModel, posts: List<Post>, empty: String, header: @C
     LaunchedEffect(Unit) { vm.load() }
     LazyColumn(Modifier.fillMaxSize()) {
         item { header() }
+        vm.info?.let { item { Text(it, Modifier.padding(16.dp)) } }
         vm.error?.let { item { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) } }
         if (posts.isEmpty()) item {
             Text(if (vm.busy) "Loading…" else empty, Modifier.padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(posts, key = { it.id }) { PostRow(it, vm) }
+        if (posts.size >= 20) item { TextButton(onClick = { vm.more() }, Modifier.fillMaxWidth()) { Text("Load more") } }
     }
 }
 
@@ -92,11 +147,15 @@ fun HomeScreen(vm: FeedViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(1) }
     var query by rememberSaveable { mutableStateOf("") }
     val base = when (tab) { 0 -> vm.posts.filter { it.authorId in vm.followed }; 1 -> vm.posts; else -> emptyList() }
-    val shown = base.filter { it.body.contains(query, true) || it.author.username.contains(query, true) }
-    Feed(vm, shown, if (tab == 2) "No events yet." else "No posts to show.") {
+    Feed(vm, base, if (tab == 2) "No events yet." else "No posts to show.") {
         TopTabs(listOf("Following", "Home", "Events"), tab) { tab = it }
         TextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CircleShape),
-            placeholder = { Text("⌕  Search recent posts") }, singleLine = true)
+            placeholder = { Text("Search posts") }, singleLine = true,
+            trailingIcon = { TextButton(onClick = { vm.search(query) }) { Text("Go") } })
+        val done = vm.checkIns.any { it.day == LocalDate.now(ZoneOffset.UTC).toString() }
+        OutlinedButton(onClick = { vm.checkIn() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), enabled = !done && !vm.busy) {
+            Text(if (done) "✓ Checked in • ${vm.checkIns.size} days" else "📅 Daily Check-In")
+        }
     }
 }
 
@@ -104,9 +163,11 @@ fun HomeScreen(vm: FeedViewModel = viewModel()) {
 fun ExploreScreen(vm: FeedViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(1) }
     var hot by rememberSaveable { mutableStateOf(true) }
-    val base = if (tab == 1) vm.posts else emptyList()
+    var community by rememberSaveable { mutableStateOf("All") }
+    val base = if (tab == 1) vm.posts.filter { community == "All" || it.community == community } else emptyList()
     Feed(vm, if (hot) base.sortedByDescending { it.likes } else base, "Nothing here yet.") {
         Text("Alhenfall Community", Modifier.padding(16.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Chips(listOf("All") + Communities, community) { community = it }
         TopTabs(listOf("Official", "Tavern", "Tour Guide", "Guides"), tab) { tab = it }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Posts", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -116,25 +177,30 @@ fun ExploreScreen(vm: FeedViewModel = viewModel()) {
 }
 
 @Composable
-fun MessagesScreen() {
+fun MessagesScreen(vm: FeedViewModel = viewModel()) {
+    var filter by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) { vm.load() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("System Messages", Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
         Row(Modifier.fillMaxWidth().padding(8.dp)) {
-            listOf("💬" to "Comments & mentions", "👍" to "Likes", "💛" to "Follow").forEach { (icon, label) ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            listOf(Triple("💬", "Comments & mentions", "comment"), Triple("👍", "Likes", "like"), Triple("💛", "Follow", "follow")).forEach { (icon, label, type) ->
+                Column(Modifier.weight(1f).clickable { filter = if (filter == type) "" else type }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.surface, CircleShape), contentAlignment = Alignment.Center) { Text(icon) }
                     Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.surface)
-        listOf("📢" to "System notifications", "🪙" to "Top-Up Center", "🧭" to "Getting started", "📅" to "Event notifications",
-            "✏️" to "Creator’s Assistant", "🎁" to "Rewards", "🛡️" to "Community Admin").forEach { (icon, title) ->
+        vm.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+        val shown = vm.notices.filter { filter.isEmpty() || it.type == filter }
+        if (shown.isEmpty()) Text("No new notifications", Modifier.padding(32.dp))
+        shown.forEach {
+            val what = when (it.type) { "like" -> "liked your post"; "follow" -> "followed you"; else -> "commented on your post" }
             ListItem(
-                headlineContent = { Text(title) },
-                supportingContent = { Text("No new notifications") },
-                leadingContent = { Text(icon, style = MaterialTheme.typography.headlineMedium) },
-                colors = ListItemDefaults.colors(containerColor = Color.Black),
+                headlineContent = { Text("${it.actor.username} $what") },
+                supportingContent = { Text(it.at.take(10)) },
+                leadingContent = { Avatar(it.actor.username, 40) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
         }
     }
@@ -146,7 +212,7 @@ fun ProfileScreen(signOut: () -> Unit, vm: FeedViewModel = viewModel()) {
     var editing by remember { mutableStateOf(false) }
     val p = vm.profile
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Feed(vm, if (tab == 0) vm.mine else emptyList(), "💡 No posts here yet.") {
+    Feed(vm, when (tab) { 0 -> vm.mine; 2 -> vm.favorites; else -> emptyList() }, if (tab == 1) "" else "💡 No posts here yet.") {
         Box(Modifier.fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(Color(0xFF15124A), Color(0xFF4A46A8))))) {
             Text("🌙", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineLarge)
             TextButton(onClick = signOut, Modifier.align(Alignment.TopEnd)) { Text("Log out", color = Color.White) }
@@ -175,9 +241,14 @@ fun ProfileScreen(signOut: () -> Unit, vm: FeedViewModel = viewModel()) {
                 }
             }
         }
-        TopTabs(listOf("Posts", "Comments", "Favorites", "Topics", "Views"), tab) { tab = it }
+        TopTabs(listOf("Posts", "Comments", "Favorites"), tab) { tab = it }
+        if (tab == 1) Column(Modifier.padding(16.dp)) {
+            if (vm.myComments.isEmpty()) Text("No comments yet.")
+            vm.myComments.forEach { Text("💬 ${it.body}", Modifier.padding(vertical = 8.dp)) }
+        }
     }
     if (editing && p != null) {
+        var user by remember { mutableStateOf(p.username) }
         var name by remember { mutableStateOf(p.name) }
         var bio by remember { mutableStateOf(p.bio) }
         AlertDialog(
@@ -185,11 +256,12 @@ fun ProfileScreen(signOut: () -> Unit, vm: FeedViewModel = viewModel()) {
             title = { Text("Edit profile") },
             text = {
                 Column {
+                    OutlinedTextField(user, { user = it.lowercase().take(20) }, label = { Text("Username (a-z, 0-9, _)") })
                     OutlinedTextField(name, { name = it.take(40) }, label = { Text("Display name") })
                     OutlinedTextField(bio, { bio = it.take(160) }, label = { Text("Bio") })
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.saveProfile(name, bio); editing = false }) { Text("Save") } },
+            confirmButton = { TextButton(onClick = { vm.saveProfile(user, name, bio); editing = false }) { Text("Save") } },
         )
     }
 }

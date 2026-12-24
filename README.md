@@ -1,6 +1,6 @@
 # Community app
 
-Status: Android shell and email sign-up/log-in added. Feeds, posting, profiles and notifications are not built.
+Status: run every file in `supabase/migrations` in order in the SQL Editor before using the app. Video, push notifications and moderation tools are not built.
 
 To enable login: apply `supabase/migrations` to your Supabase project, then add repository **variables** `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the public anon key only, never the service role key).
 
