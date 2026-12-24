@@ -64,7 +64,7 @@ fun CreateScreen(vm: FeedViewModel = viewModel(), done: () -> Unit) {
         val field = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         OutlinedTextField(title, { title = it.take(120) }, field, label = { Text("Title") }, singleLine = true)
         OutlinedTextField(text, { text = it.take(5000) }, field.height(160.dp), label = { Text("What’s on your mind?") })
-        OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(PickMultipleVisualMedia.ImageOnly)) }, Modifier.padding(horizontal = 16.dp)) {
+        OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.padding(horizontal = 16.dp)) {
             Text("Add photos")
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
