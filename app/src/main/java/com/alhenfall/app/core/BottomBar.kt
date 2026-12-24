@@ -19,21 +19,19 @@ import com.alhenfall.app.Tab
 @Composable
 fun BottomBar(current: String?, onSelect: (String) -> Unit) {
     Row(
-        Modifier.background(Color.Black).navigationBarsPadding().fillMaxWidth().height(64.dp),
+        Modifier.background(Color(0xF20A0B18)).navigationBarsPadding().fillMaxWidth().height(68.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Tab.entries.forEach { tab ->
             Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(tab.name) }, contentAlignment = Alignment.Center) {
-                val create = tab == Tab.Create
-                Box(
-                    if (create) Modifier.size(56.dp, 40.dp).background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier,
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(painterResource(tab.icon), tab.label, Modifier.size(28.dp), tint = when {
-                        create -> Color.White
-                        current == tab.name -> MaterialTheme.colorScheme.primary
-                        else -> Color(0xFF45474F)
-                    })
+                val color = if (current == tab.name) Color(0xFFB57BFF) else Muted
+                if (tab == Tab.Create) {
+                    Box(Modifier.size(52.dp).background(Accent, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(tab.icon), "Create", Modifier.size(28.dp), tint = Color.White)
+                    }
+                } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(painterResource(tab.icon), null, Modifier.size(24.dp), tint = color)
+                    Text(if (tab == Tab.Notifications) "Messages" else tab.label, color = color, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

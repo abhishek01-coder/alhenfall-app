@@ -1,6 +1,10 @@
 package com.alhenfall.app.features.home
 
 import android.content.Intent
+import com.alhenfall.app.R
+import com.alhenfall.app.core.*
+import java.time.Duration
+import java.time.OffsetDateTime
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
@@ -33,9 +37,10 @@ private fun TopTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         labels.forEachIndexed { i, label ->
             Column(Modifier.clickable { onSelect(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, style = MaterialTheme.typography.titleLarge,
-                    color = if (i == selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-                Box(Modifier.size(24.dp, 4.dp).background(if (i == selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape))
+                Text(label, style = if (i == selected) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold, color = if (i == selected) Color.White else Muted)
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.size(24.dp, 4.dp).clip(CircleShape).background(Accent, alpha = if (i == selected) 1f else 0f))
             }
         }
     }
@@ -43,10 +48,21 @@ private fun TopTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
 
 @Composable
 private fun Avatar(name: String, size: Int) =
-    Box(Modifier.size(size.dp).background(MaterialTheme.colorScheme.surface, CircleShape)
-        .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-        Text(name.take(1).uppercase(), fontWeight = FontWeight.Bold)
+    Box(Modifier.size(size.dp).background(Accent, CircleShape).padding(2.dp)
+        .background(Color(0xFF10122A), CircleShape), contentAlignment = Alignment.Center) {
+        Text(name.take(1).uppercase(), fontWeight = FontWeight.ExtraBold, color = Color.White)
     }
+
+private fun ago(time: String): String = runCatching {
+    val d = Duration.between(OffsetDateTime.parse(time), OffsetDateTime.now())
+    when {
+        d.toMinutes() < 1 -> "now"
+        d.toHours() < 1 -> "${d.toMinutes()}m ago"
+        d.toDays() < 1 -> "${d.toHours()}h ago"
+        d.toDays() < 7 -> "${d.toDays()}d ago"
+        else -> time.take(10)
+    }
+}.getOrDefault(time.take(10))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,15 +72,15 @@ private fun PostRow(post: Post, vm: FeedViewModel) {
     val context = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val accent = MaterialTheme.colorScheme.primary
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().card().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatar(post.author.username, 44)
             Column(Modifier.weight(1f)) {
                 Text(post.author.username, fontWeight = FontWeight.SemiBold)
-                Text("${post.publishedAt.take(10)} • ${post.community}", color = muted, style = MaterialTheme.typography.labelSmall)
+                Text("${ago(post.publishedAt)}  •  ${post.community}", color = muted, style = MaterialTheme.typography.labelMedium)
             }
             Box {
-                TextButton(onClick = { menu = true }) { Text("⋮", color = muted) }
+                IconStat(R.drawable.ic_more, "", "More options") { menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     val items: List<Pair<String, () -> Unit>> = if (post.authorId == vm.me) listOf("Delete" to { vm.delete(post.id) })
                     else listOf(
@@ -87,16 +103,15 @@ private fun PostRow(post: Post, vm: FeedViewModel) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { sheet = true; vm.openComments(post.id) }) { Text("💬 ${post.comments}", color = muted) }
-            TextButton(onClick = { vm.like(post.id) }) { Text("👍 ${post.likes}", color = if (post.id in vm.liked) accent else muted) }
-            TextButton(onClick = { vm.save(post.id) }) { Text(if (post.id in vm.saved) "★ Saved" else "☆ Save", color = muted) }
-            TextButton(onClick = {
+            IconStat(R.drawable.ic_heart, "${post.likes}", "Like", post.id in vm.liked) { vm.like(post.id) }
+            IconStat(R.drawable.ic_comment, "${post.comments}", "Comments") { sheet = true; vm.openComments(post.id) }
+            IconStat(R.drawable.ic_bookmark, "", "Save", post.id in vm.saved) { vm.save(post.id) }
+            IconStat(R.drawable.ic_share, "", "Share") {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${post.title}\n${post.body}")
                 context.startActivity(Intent.createChooser(send, "Share"))
-            }) { Text("Share", color = muted) }
+            }
         }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.surface)
     if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }) { CommentSheet(post, vm) }
 }
 
@@ -149,12 +164,19 @@ fun HomeScreen(vm: FeedViewModel = viewModel()) {
     val base = when (tab) { 0 -> vm.posts.filter { it.authorId in vm.followed }; 1 -> vm.posts; else -> emptyList() }
     Feed(vm, base, if (tab == 2) "No events yet." else "No posts to show.") {
         TopTabs(listOf("Following", "Home", "Events"), tab) { tab = it }
-        TextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CircleShape),
-            placeholder = { Text("Search posts") }, singleLine = true,
-            trailingIcon = { TextButton(onClick = { vm.search(query) }) { Text("Go") } })
+        TextField(
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(CircleShape),
+            placeholder = { Text("Search posts", color = Muted) }, singleLine = true,
+            colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+            trailingIcon = { TextButton(onClick = { vm.search(query) }) { Text("Go") } },
+        )
         val done = vm.checkIns.any { it.day == LocalDate.now(ZoneOffset.UTC).toString() }
-        OutlinedButton(onClick = { vm.checkIn() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), enabled = !done && !vm.busy) {
-            Text(if (done) "✓ Checked in • ${vm.checkIns.size} days" else "📅 Daily Check-In")
+        Row(Modifier.padding(12.dp).fillMaxWidth().card().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Daily Check-In", fontWeight = FontWeight.Bold)
+                Text("${vm.checkIns.size} days checked in", color = Muted, style = MaterialTheme.typography.labelMedium)
+            }
+            GradientButton(if (done) "Done ✓" else "Check in", enabled = !done && !vm.busy) { vm.checkIn() }
         }
     }
 }
@@ -185,7 +207,7 @@ fun MessagesScreen(vm: FeedViewModel = viewModel()) {
         Row(Modifier.fillMaxWidth().padding(8.dp)) {
             listOf(Triple("💬", "Comments & mentions", "comment"), Triple("👍", "Likes", "like"), Triple("💛", "Follow", "follow")).forEach { (icon, label, type) ->
                 Column(Modifier.weight(1f).clickable { filter = if (filter == type) "" else type }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.surface, CircleShape), contentAlignment = Alignment.Center) { Text(icon) }
+                    Box(Modifier.size(64.dp).background(Accent, CircleShape), contentAlignment = Alignment.Center) { Text(icon, style = MaterialTheme.typography.headlineSmall) }
                     Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -213,7 +235,7 @@ fun ProfileScreen(signOut: () -> Unit, vm: FeedViewModel = viewModel()) {
     val p = vm.profile
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Feed(vm, when (tab) { 0 -> vm.mine; 2 -> vm.favorites; else -> emptyList() }, if (tab == 1) "" else "💡 No posts here yet.") {
-        Box(Modifier.fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(Color(0xFF15124A), Color(0xFF4A46A8))))) {
+        Box(Modifier.fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(Color(0xFF1A1550), Color(0xFF4C2E9E), Color(0xFF0D0F24))))) {
             Text("🌙", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineLarge)
             TextButton(onClick = signOut, Modifier.align(Alignment.TopEnd)) { Text("Log out", color = Color.White) }
         }
@@ -225,7 +247,7 @@ fun ProfileScreen(signOut: () -> Unit, vm: FeedViewModel = viewModel()) {
             Text(p?.name?.ifBlank { p.username } ?: "", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("@${p?.username ?: ""}", color = muted)
             Text(p?.bio?.ifBlank { "No bio yet." } ?: "", color = muted)
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().card().padding(vertical = 14.dp)) {
                 listOf("Posts" to p?.postCount, "Following" to p?.following, "Followers" to p?.followers,
                     "Likes" to vm.mine.sumOf { it.likes }).forEach { (label, n) ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -236,7 +258,7 @@ fun ProfileScreen(signOut: () -> Unit, vm: FeedViewModel = viewModel()) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf("Creator LAB", "Creator Center").forEach {
-                    Box(Modifier.weight(1f).height(72.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)).padding(12.dp),
+                    Box(Modifier.weight(1f).height(72.dp).background(Accent, RoundedCornerShape(18.dp)).padding(12.dp),
                         contentAlignment = Alignment.CenterStart) { Text("$it\nComing soon") }
                 }
             }

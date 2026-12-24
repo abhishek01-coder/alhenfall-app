@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.alhenfall.app.core.GradientButton
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -76,15 +77,11 @@ fun CreateScreen(vm: FeedViewModel = viewModel(), done: () -> Unit) {
                 }
             }
         }
-        Button(
-            onClick = {
-                vm.publish(title, text, community, { images.map { compress(context, it) } }) {
-                    title = ""; text = ""; images = emptyList(); done()
-                }
-            },
-            modifier = field,
-            enabled = !vm.busy && (text.isNotBlank() || images.isNotEmpty()),
-        ) { Text(if (vm.busy) "Publishing…" else "Publish Post") }
+        GradientButton(if (vm.busy) "Publishing…" else "Publish Post", field, !vm.busy && (text.isNotBlank() || images.isNotEmpty())) {
+            vm.publish(title, text, community, { images.map { compress(context, it) } }) {
+                title = ""; text = ""; images = emptyList(); done()
+            }
+        }
         vm.error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
     }
 }

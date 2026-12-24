@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.alhenfall.app.core.CosmicBackground
+import com.alhenfall.app.core.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
 import com.alhenfall.app.data.isConfigured
 import io.github.jan.supabase.auth.status.SessionStatus
 
@@ -33,14 +35,20 @@ fun AuthGate(content: @Composable (signOut: () -> Unit) -> Unit) {
 private fun LoginForm(vm: AuthViewModel) = Centered {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Text("Alhenfall", style = MaterialTheme.typography.headlineLarge)
-    OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true)
-    OutlinedTextField(
-        password, { password = it }, label = { Text("Password") }, singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-    )
-    Button(onClick = { vm.submit(email, password, false) }, enabled = !vm.busy) { Text("Log in") }
-    TextButton(onClick = { vm.submit(email, password, true) }, enabled = !vm.busy) { Text("Create account") }
+    Box(Modifier.size(88.dp).background(Accent, CircleShape), contentAlignment = Alignment.Center) {
+        Text("A", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
+    }
+    Text("Alhenfall", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+    Text("Your community, your stories", color = Muted)
+    Column(Modifier.fillMaxWidth().card().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
+        OutlinedTextField(
+            password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        GradientButton("Log in", Modifier.fillMaxWidth(), !vm.busy) { vm.submit(email, password, false) }
+        TextButton(onClick = { vm.submit(email, password, true) }, Modifier.fillMaxWidth(), enabled = !vm.busy) { Text("Create account") }
+    }
     vm.message?.let { Text(it) }
 }
 
